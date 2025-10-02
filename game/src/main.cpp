@@ -1,0 +1,245 @@
+#include "raylib.h"
+#include "raymath.h"
+#include <cstdlib>
+
+inline float Random(float min, float max)
+{
+    return min + (rand() / ((float)RAND_MAX / (max - min)));
+}
+
+constexpr float SCREEN_WIDTH = 1200.0f;
+constexpr float SCREEN_HEIGHT = 800.0f;
+constexpr Vector2 CENTER{ SCREEN_WIDTH * 0.5f, SCREEN_HEIGHT * 0.5f };
+
+// Ball can move half the screen width per-second
+constexpr float BALL_SPEED = SCREEN_WIDTH * 0.5f;
+constexpr float BALL_SIZE = 40.0f;
+
+// Paddles can move half the screen height per-second
+constexpr float PADDLE_SPEED = SCREEN_HEIGHT * 0.5f;
+constexpr float PADDLE_WIDTH = 40.0f;
+constexpr float PADDLE_HEIGHT = 80.0f;
+
+struct Box
+{
+    float xMin;
+    float xMax;
+    float yMin;
+    float yMax;
+};
+
+bool BoxOverlap(Box box1, Box box2)
+{
+    bool x = box1.xMax >= box2.xMin && box1.xMin <= box2.xMax;
+    bool y = box1.yMax >= box2.yMin && box1.yMin <= box2.yMax;
+    return x && y;
+}
+
+Rectangle BoxToRec(Box box)
+{
+    Rectangle rec;
+    rec.x = box.xMin;
+    rec.y = box.yMin;
+    rec.width = box.xMax - box.xMin;
+    rec.height = box.yMax - box.yMin;
+    return rec;
+}
+
+Box BallBox(Vector2 position)
+{
+    Box box;
+    box.xMin = position.x - BALL_SIZE * 0.5f;
+    box.xMax = position.x + BALL_SIZE * 0.5f;
+    box.yMin = position.y - BALL_SIZE * 0.5f;
+    box.yMax = position.y + BALL_SIZE * 0.5f;
+    return box;
+}
+
+Box PaddleBox(Vector2 position)
+{
+    Box box;
+    box.xMin = position.x - PADDLE_WIDTH * 0.5f;
+    box.xMax = position.x + PADDLE_WIDTH * 0.5f;
+    box.yMin = position.y - PADDLE_HEIGHT * 0.5f;
+    box.yMax = position.y + PADDLE_HEIGHT * 0.5f;
+    return box;
+}
+
+void ResetBall(Vector2& position, Vector2& direction)
+{
+    position = CENTER;
+    direction.x = rand() % 2 == 0 ? -1.0f : 1.0f;
+    direction.y = 0.0f;
+    direction = Vector2Rotate(direction, Random(0.0f, 360.0f) * DEG2RAD);
+}
+
+void DrawBall(Vector2 position, Color color)
+{
+    Box ballBox = BallBox(position);
+    DrawRectangleRec(BoxToRec(ballBox), color);
+}
+
+void DrawPaddle(Vector2 position, Color color)
+{
+    Box paddleBox = PaddleBox(position);
+    DrawRectangleRec(BoxToRec(paddleBox), color);
+}
+
+int main()
+{
+    Vector2 ballPosition;
+    Vector2 ballDirection;
+    ResetBall(ballPosition, ballDirection);
+
+    Vector2 paddle1Position, paddle2Position;
+    paddle1Position.x = SCREEN_WIDTH * 0.05f;
+    paddle2Position.x = SCREEN_WIDTH * 0.95f;
+    paddle1Position.y = paddle2Position.y = CENTER.y;
+
+    //int testScore = 0;
+    int paddle1Score = 0;
+    int paddle2Score = 0;
+
+    
+    const char* paddle2WinText = TextFormat("Player 2 Has Won!!");
+
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Pong");
+    InitAudioDevice();
+    SetTargetFPS(60);
+    Sound PongHit = LoadSound("assets/PongBounce.wav");
+    Sound PongWin = LoadSound("assets/PWin.wav");
+    bool IsGamePlaying = true;
+
+    while (!WindowShouldClose())
+    {
+        float dt = GetFrameTime();
+        float ballDelta = BALL_SPEED * dt;
+        float paddleDelta = PADDLE_SPEED * dt;
+
+        // Move paddle with key input
+        if (IsKeyDown(KEY_W))
+            paddle1Position.y -= paddleDelta;
+        if (IsKeyDown(KEY_S))
+            paddle1Position.y += paddleDelta;
+
+
+        if (IsKeyDown(KEY_UP))
+            paddle2Position.y -= paddleDelta;
+        if (IsKeyDown(KEY_DOWN))
+            paddle2Position.y += paddleDelta;
+
+        // Mirror paddle 1 for now
+        //paddle2Position.y = paddle1Position.y;
+
+        float phh = PADDLE_HEIGHT * 0.5f;
+        paddle1Position.y = Clamp(paddle1Position.y, phh, SCREEN_HEIGHT - phh);
+        paddle2Position.y = Clamp(paddle2Position.y, phh, SCREEN_HEIGHT - phh);
+
+        // Change the ball's direction on-collision
+        Vector2 ballPositionNext = ballPosition + ballDirection * ballDelta;
+        Box ballBox = BallBox(ballPositionNext);
+        Box paddle1Box = PaddleBox(paddle1Position);
+        Box paddle2Box = PaddleBox(paddle2Position);
+
+        
+
+        if (IsGamePlaying == true)
+        {
+
+
+            // TODO -- increment the scoring player's score after they've touched the ball and the ball goes too far right/left
+            //testScore++;
+            if (ballBox.xMin < 0.0f)
+            {
+                paddle2Score++;
+                ResetBall(ballPosition, ballDirection * Random(1, 600000));
+                if (paddle2Score >= 5)
+                {
+                    PlaySound(PongWin);
+                    IsGamePlaying = false;
+                }
+            }
+            else if (ballBox.xMax > SCREEN_WIDTH)
+            {
+                paddle1Score++;
+
+                ResetBall(ballPosition, ballDirection);
+                if (paddle1Score >= 5)
+                {
+                    PlaySound(PongWin);
+                    IsGamePlaying = false;
+                }
+
+            }
+            if (ballBox.yMin < 0.0f || ballBox.yMax > SCREEN_HEIGHT)
+            {
+                ballDirection.y *= -1.0f;
+                PlaySound(PongHit);
+            }
+            if (BoxOverlap(ballBox, paddle1Box) || BoxOverlap(ballBox, paddle2Box))
+            {
+                ballDirection.x *= -1.0f;
+                PlaySound(PongHit);
+            }
+
+            // Update ball position after collision resolution, then render
+            ballPosition = ballPosition + ballDirection * ballDelta;
+
+            BeginDrawing();
+            ClearBackground(BLUE);
+            DrawBall(ballPosition, WHITE);
+            DrawPaddle(paddle1Position, WHITE);
+            DrawPaddle(paddle2Position, WHITE);
+
+            // Text format requires you to put a '%i' wherever you want an integer, then add said integer after the comma
+            //const char* testScoreText = TextFormat("Test Score: %i ", testScore);
+            const char* paddle1ScoreText = TextFormat("Player 1: %i ", paddle1Score);
+
+            const char* paddle2ScoreText = TextFormat("Player 2: %i ", paddle2Score);
+            // We can measure our text for more exact positioning. This puts our score in the center of our screen!
+           // DrawText(testScoreText, SCREEN_WIDTH * 0.5f - MeasureText(testScoreText, 20) * 0.5f, 50, 20, BLUE);
+            DrawText(paddle1ScoreText, SCREEN_WIDTH * 0.15 - MeasureText(paddle1ScoreText, 20) * 0.5f, 50, 20, WHITE);
+            DrawText(paddle2ScoreText, SCREEN_WIDTH * 0.85 - MeasureText(paddle2ScoreText, 20) * 0.5f, 50, 20, WHITE);
+            EndDrawing();
+        }
+        else if (IsGamePlaying == false && paddle1Score >= 5)
+        {
+            BeginDrawing();
+            ClearBackground(BLACK);
+            Texture2D Crown = LoadTextureFromImage(Crown);
+            const char* RestartTheGame = TextFormat("Press R to Restart!");
+            const char* paddle1WinText = TextFormat("Player 1 Has Won!!");
+            DrawText(paddle1WinText, SCREEN_HEIGHT * 0.85, SCREEN_WIDTH * 0.53, 40, GREEN);
+            DrawText(RestartTheGame, SCREEN_HEIGHT * 0.85, SCREEN_WIDTH * 0.63, 20, GREEN);
+            if (IsKeyDown(KEY_R))
+            {
+                IsGamePlaying = true;
+                paddle1Score = 0;
+                paddle2Score = 0;
+            }
+            EndDrawing();
+        }
+        else if (IsGamePlaying == false && paddle2Score >= 5)
+        {
+            BeginDrawing();
+            ClearBackground(BLACK);
+            const char* paddle2WinText = TextFormat("Player 2 Has Won!!");
+            const char* RestartTheGame = TextFormat("Press R to Restart!");
+            DrawText(paddle2WinText, SCREEN_HEIGHT * 0.85, SCREEN_WIDTH * 0.53, 40, GREEN);
+            DrawText(RestartTheGame, SCREEN_HEIGHT * 0.85, SCREEN_WIDTH * 0.57, 20, GREEN);
+            if (IsKeyDown(KEY_R))
+            {
+                IsGamePlaying = true;
+                paddle1Score = 0;
+                paddle2Score = 0;
+            }
+            EndDrawing();
+
+        }
+    }
+ 
+
+    CloseAudioDevice();
+    CloseWindow();
+    return 0;
+}
