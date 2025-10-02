@@ -18,7 +18,7 @@ constexpr float BALL_SIZE = 40.0f;
 // Paddles can move half the screen height per-second
 constexpr float PADDLE_SPEED = SCREEN_HEIGHT * 0.5f;
 constexpr float PADDLE_WIDTH = 40.0f;
-constexpr float PADDLE_HEIGHT = 80.0f;
+constexpr float PADDLE_HEIGHT = 100.0f;
 
 struct Box
 {
@@ -186,10 +186,10 @@ int main()
             ballPosition = ballPosition + ballDirection * ballDelta;
 
             BeginDrawing();
-            ClearBackground(BLUE);
-            DrawBall(ballPosition, WHITE);
-            DrawPaddle(paddle1Position, WHITE);
-            DrawPaddle(paddle2Position, WHITE);
+            ClearBackground(BLACK);
+            DrawBall(ballPosition, GREEN);
+            DrawPaddle(paddle1Position, GREEN);
+            DrawPaddle(paddle2Position, GREEN);
 
             // Text format requires you to put a '%i' wherever you want an integer, then add said integer after the comma
             //const char* testScoreText = TextFormat("Test Score: %i ", testScore);
@@ -206,7 +206,6 @@ int main()
         {
             BeginDrawing();
             ClearBackground(BLACK);
-            Texture2D Crown = LoadTextureFromImage(Crown);
             const char* RestartTheGame = TextFormat("Press R to Restart!");
             const char* paddle1WinText = TextFormat("Player 1 Has Won!!");
             DrawText(paddle1WinText, SCREEN_HEIGHT * 0.85, SCREEN_WIDTH * 0.53, 40, GREEN);
